@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#14213d" />
+  <title>По пути — Москва с ИИ-гидом</title>
+  <meta name="description" content="Пешеходные маршруты по Москве: места из OpenStreetMap, подбор и описания от ИИ-гида." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2314213d'/%3E%3Cpath d='M12 4a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 6.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2z' fill='%23f28c28'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.7 6.5 12.5 6.5 12.5s6.5-7.8 6.5-12.5A6.5 6.5 0 0 0 12 2.5zm0 8.8a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6z" fill="currentColor"/></svg>
+      </span>
+      <div class="brand-text">
+        <span class="brand-name">По пути</span>
+        <span class="brand-sub">Москва с ИИ-гидом</span>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Разделы">
+      <button class="tab is-active" data-view="map" role="tab" aria-selected="true">Карта</button>
+      <button class="tab" data-view="catalog" role="tab" aria-selected="false">Каталог</button>
+      <button class="tab" data-view="saved" role="tab" aria-selected="false">Избранное</button>
+    </nav>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="hero-text">
+      <h1>Москва ближе, чем кажется</h1>
+      <p class="subtitle">Пешеходные маршруты по дорогам, места из OpenStreetMap и описания от ИИ-гида.</p>
+    </div>
+    <button class="btn btn-primary btn-lg" id="heroBtn" type="button">Построить маршрут</button>
+  </section>
+
+  <main class="layout">
+    <aside class="panel" id="panel" aria-label="Параметры маршрута">
+      <form class="panel-section route-form" id="routeForm" novalidate>
+        <h2 class="section-title"><span class="step">1</span> Параметры прогулки</h2>
+
+        <label class="field">
+          <span class="field-label">Начальная точка</span>
+          <select id="startSelect"></select>
+        </label>
+        <div class="addr-row" id="startAddrRow" hidden>
+          <div class="addr-input">
+            <input type="text" id="startAddr" placeholder="Улица, дом или место" autocomplete="off" maxlength="120" />
+            <button class="btn btn-ghost" type="button" id="startAddrBtn">Найти</button>
+          </div>
+          <div class="addr-results" id="startAddrResults"></div>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Конечная точка <i>(необязательно)</i></span>
+          <select id="endSelect"></select>
+        </label>
+        <div class="addr-row" id="endAddrRow" hidden>
+          <div class="addr-input">
+            <input type="text" id="endAddr" placeholder="Улица, дом или место" autocomplete="off" maxlength="120" />
+            <button class="btn btn-ghost" type="button" id="endAddrBtn">Найти</button>
+          </div>
+          <div class="addr-results" id="endAddrResults"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Продолжительность</span>
+          <div class="chips" id="durationChips" role="radiogroup">
+            <button type="button" class="chip" data-hours="1" role="radio" aria-checked="false">1 ч</button>
+            <button type="button" class="chip" data-hours="2" role="radio" aria-checked="true">2 ч</button>
+            <button type="button" class="chip" data-hours="3" role="radio" aria-checked="false">3 ч</button>
+            <button type="button" class="chip" data-hours="4" role="radio" aria-checked="false">4 ч</button>
+            <button type="button" class="chip" data-hours="6" role="radio" aria-checked="false">6 ч</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Интересы</span>
+          <div class="chips" id="interestChips">
+            <button type="button" class="chip is-on" data-tag="history">История</button>
+            <button type="button" class="chip is-on" data-tag="architecture">Архитектура</button>
+            <button type="button" class="chip is-on" data-tag="museum">Музеи</button>
+            <button type="button" class="chip is-on" data-tag="park">Парки</button>
+            <button type="button" class="chip is-on" data-tag="unusual">Необычные места</button>
+            <button type="button" class="chip is-on" data-tag="view">Виды</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Способ передвижения</span>
+          <div class="chips" id="modeChips">
+            <button type="button" class="chip is-on" data-mode="foot" aria-pressed="true">Пешком</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Количество остановок: <b id="countOut">5</b></span>
+          <input type="range" id="countRange" min="2" max="10" value="5" />
+        </label>
+
+        <div class="btn-row">
+          <button class="btn btn-primary btn-block" type="submit" id="buildBtn">Построить маршрут</button>
+          <button class="btn btn-ghost" type="button" id="clearBtn">Сбросить</button>
+        </div>
+        <p class="hint" id="routeStatus" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="panel-section" id="stopsSection" hidden>
+        <div class="stops-head">
+          <h2 class="section-title"><span class="step">2</span> Маршрут</h2>
+          <div class="totals" id="totals"></div>
+        </div>
+        <ol class="stops" id="stopsList"></ol>
+        <div class="finish-row" id="finishRow" hidden></div>
+        <p class="hint" id="aiHint" hidden>
+          ИИ-гид не настроен: описания мест базовые, подбор по расстоянию. Добавьте GROQ_API_KEY в файл .env (инструкция — в файле INSTRUKCIYA_GROQ.md).
+        </p>
+        <div class="action-grid">
+          <button class="btn btn-ghost" type="button" id="addBtn">Добавить место</button>
+          <button class="btn btn-ghost" type="button" id="removeBtn">Убрать место</button>
+          <button class="btn btn-ghost" type="button" id="recalcBtn">Пересчитать дорогу</button>
+          <button class="btn btn-ghost" type="button" id="routeGuideBtn">Гид о маршруте</button>
+          <a class="btn btn-ghost" id="navLink" target="_blank" rel="noopener" href="#">Открыть навигацию</a>
+          <button class="btn btn-primary btn-block" type="button" id="walkBtn">Начать прогулку</button>
+          <button class="btn btn-ghost" type="button" id="saveRouteBtn">Сохранить</button>
+          <button class="btn btn-ghost" type="button" id="shareBtn">Скопировать ссылку</button>
+        </div>
+        <p class="hint" id="addHint" hidden>Нажмите на точку на карте, чтобы добавить место в маршрут.</p>
+      </section>
+    </aside>
+
+    <section class="map-wrap" aria-label="Карта Москвы">
+      <div id="map" role="application" aria-label="Интерактивная карта Москвы"></div>
+      <div class="map-notice" id="mapNotice" role="status" hidden></div>
+      <div class="map-badge" id="offlineBadge" hidden>Нет интернет-соединения</div>
+      <div class="map-fabs">
+        <button class="map-fab" type="button" id="locateBtn" aria-label="Показать моё местоположение" title="Моё местоположение">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="map-fab map-fab-text" type="button" id="followBtn" aria-pressed="false">Следовать за мной</button>
+      </div>
+      <div class="map-legend" aria-hidden="true">
+        <span><i class="lg lg-start">A</i>Старт</span>
+        <span><i class="lg lg-num">1</i>Остановка</span>
+        <span><i class="lg lg-finish">Ф</i>Финиш</span>
+        <span><i class="lg lg-line"></i>Пешеходный маршрут</span>
+        <span><i class="lg lg-dot"></i>Места OpenStreetMap</span>
+        <span><i class="lg lg-you"></i>Вы здесь</span>
+      </div>
+    </section>
+
+    <section class="catalog" id="catalogView" hidden aria-label="Каталог">
+      <h2 class="catalog-title">Каталог достопримечательностей</h2>
+      <div class="chips catalog-filters" id="catalogFilters"></div>
+      <div class="catalog-grid" id="catalogGrid"></div>
+    </section>
+
+    <section class="catalog" id="savedView" hidden aria-label="Избранное">
+      <h2 class="catalog-title">Избранные места</h2>
+      <div class="catalog-grid" id="favGrid"></div>
+      <h2 class="catalog-title">Сохранённые маршруты</h2>
+      <ul class="saved-routes" id="savedRoutes"></ul>
+    </section>
+  </main>
+
+  <div class="modal" id="placeModal" hidden role="dialog" aria-modal="true" aria-labelledby="placeTitle">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" type="button" data-close aria-label="Закрыть">×</button>
+      <div class="photo" id="placePhoto"></div>
+      <div class="modal-body">
+        <h3 id="placeTitle"></h3>
+        <p class="meta" id="placeMeta"></p>
+        <p class="place-desc" id="placeDesc"></p>
+        <div class="btn-row wrap">
+          <button class="btn btn-primary" type="button" id="placeAsk">Расскажи мне об этом месте</button>
+          <button class="btn btn-ghost" type="button" id="placeFav">В избранное</button>
+          <button class="btn btn-ghost" type="button" id="placeAdd">Добавить в маршрут</button>
+        </div>
+        <div class="guide" id="guideBox" hidden>
+          <div class="guide-head">
+            <span class="guide-avatar" aria-hidden="true">Г</span>
+            <span class="guide-name">Мой гид</span>
+          </div>
+          <div class="guide-text" id="guideText" aria-live="polite"></div>
+          <form class="guide-form" id="guideForm">
+            <input type="text" id="guideInput" placeholder="Задайте вопрос о месте" maxlength="500" />
+            <button class="btn btn-primary" type="submit" id="guideSend">Спросить</button>
+          </form>
+          <div class="guide-len" role="group" aria-label="Длина ответа">
+            <button type="button" class="chip" data-len="short">Коротко</button>
+            <button type="button" class="chip is-on" data-len="detailed">Подробно</button>
+            <button type="button" class="chip" data-len="tour">Мини-экскурсия</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="walk" id="walkPanel" hidden aria-label="Моя прогулка">
+    <div class="walk-head">
+      <h2>Моя прогулка</h2>
+      <button class="icon-btn" type="button" id="walkClose" aria-label="Закрыть режим прогулки">×</button>
+    </div>
+    <div class="walk-body">
+      <p class="walk-label">Текущая остановка</p>
+      <p class="walk-current" id="walkCurrent">—</p>
+      <p class="walk-label">Следующая достопримечательность</p>
+      <p class="walk-next" id="walkNext">—</p>
+      <p class="meta" id="walkDist"></p>
+      <p id="walkDesc" class="walk-desc"></p>
+      <div class="btn-row wrap">
+        <button class="btn btn-ghost" type="button" id="walkAsk" hidden>Спросить гида</button>
+        <button class="btn btn-ghost" type="button" id="walkSpeak" hidden>Послушать описание</button>
+        <button class="btn btn-ghost" type="button" id="walkHere">Я здесь</button>
+        <button class="btn btn-primary" type="button" id="walkNextBtn">Следующая остановка</button>
+      </div>
+      <p class="hint" id="geoStatus"></p>
+    </div>
+  </div>
+
+  <div class="modal" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishTitle">
+    <div class="modal-card finish">
+      <button class="icon-btn modal-close" type="button" data-close aria-label="Закрыть">×</button>
+      <div class="modal-body">
+        <h3 id="finishTitle">Прогулка завершена</h3>
+        <p class="meta" id="finishMeta"></p>
+        <ul class="visited" id="visitedList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="alert" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
